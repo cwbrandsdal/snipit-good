@@ -64,7 +64,8 @@ The app requires an **mtnauth.com** sign-in (WorkOS AuthKit) before anything can
 3. **Pick the area** — drag a region, or just **hover a window and click**: the window under the
    cursor is highlighted automatically (title + size shown) and a single click captures or
    records its exact bounds. Marching-ants border (mint for snips, red for recordings), live
-   size readout. `Esc` or right-click cancels.
+   size readout. `Esc` or right-click cancels and brings back the
+   recent-captures bar — so shortcut + `Esc` is a quick way to reach your last 3 captures.
 4. **Release** —
    - **Snip:** the shot is **copied to the clipboard** (on by default) and lands in the
      recent-captures bar, lower-left, above the taskbar.

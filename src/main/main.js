@@ -620,6 +620,11 @@ function setSnipMode(mode) {
 
 function cancelSnip() {
   pendingSelection = null;
+  /* Esc / right-click is the quick way back to the recent captures, so the bar
+     must really reappear. Re-render it like a capture does: a bar that last
+     hid by fading out has a transparent frame as its last painted surface,
+     and re-showing it without any DOM change can leave it visible but blank. */
+  if (overlays.length) pushSnipsToBar();
   hideOverlays();
 }
 
@@ -2378,6 +2383,43 @@ async function runSelfTest() {
         : 'AUTO_HIDE_FAIL bar still visible after 11.5s');
     } else {
       console.log('AUTO_HIDE_OK bar hid itself');
+    }
+
+    // --- shortcut + Esc brings the (auto-hidden) bar back ---
+    {
+      // test card instead of a live capture: a failed capture cancels by
+      // itself (which also shows the bar) and would mask the Esc path
+      if (barWin.isVisible()) barWin.hide();
+      const fadedWhileHidden = await barWin.webContents.executeJavaScript(
+        `document.getElementById('bar').classList.contains('fading')`);
+      capturing = true;
+      captureSession++;
+      snipMode = 'image';
+      const dE = screen.getPrimaryDisplay();
+      presentOverlays([{
+        display: dE,
+        image: makeTestImage(
+          Math.round(dE.bounds.width * dE.scaleFactor),
+          Math.round(dE.bounds.height * dE.scaleFactor)),
+      }]);
+      await sleep(1000);
+      const ov = overlays.length && overlays[0].win;
+      const wasHidden = !barWin.isVisible();
+      if (ov && !ov.isDestroyed()) {
+        ov.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+        ov.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+      }
+      await sleep(1200);
+      const visible = barWin.isVisible();
+      const st = await barWin.webContents.executeJavaScript(
+        `({ fading: document.getElementById('bar').classList.contains('fading'),
+            opacity: getComputedStyle(document.getElementById('bar')).opacity,
+            thumbs: document.querySelectorAll('.thumb').length })`);
+      await shoot(barWin, 'bar-after-esc.png');
+      console.log(ov && wasHidden && visible && !capturing && !st.fading
+        && st.thumbs > 0 && Number(st.opacity) > 0.9
+        ? `ESC_BAR_OK bar reappeared after Esc (${st.thumbs} thumbs, faded-while-hidden=${fadedWhileHidden})`
+        : `ESC_BAR_FAIL overlay=${!!ov} wasHidden=${wasHidden} visible=${visible} capturing=${capturing} ${JSON.stringify(st)}`);
     }
   } catch (err) {
     console.error('SELFTEST_FAIL', err);

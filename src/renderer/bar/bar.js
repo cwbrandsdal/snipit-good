@@ -30,7 +30,10 @@ function armAutoHide(ms) {
   hideTimer = setTimeout(() => {
     barEl.classList.add('fading');
     fadeTimer = setTimeout(() => {
-      barEl.classList.remove('fading');
+      // stay faded while hidden: the next bar:visible removes the class and
+      // the bar fades back in, so a re-show always paints fresh frames
+      // instead of reusing the transparent last frame of this fade-out
+      fadeTimer = null;
       window.snippit.hideBar();
     }, FADE_MS);
   }, ms);
