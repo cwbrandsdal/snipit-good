@@ -36,7 +36,7 @@ const RETRY_INTERVAL_MS = 15 * 60 * 1000;
 
 let opts = { onChange: () => {} };
 let status = 'unknown'; // unknown (verifying) | signed-in | signed-out
-let user = null;        // { email, firstName, lastName }
+let user = null;        // verified WorkOS profile, independent of hosted sharing
 let accessToken = null; // in-memory only; consumed by share.js for API calls
 let bypass = false;     // test runs skip auth entirely
 let activeLogin = null; // { cancel }
@@ -71,6 +71,7 @@ function persistSession(refreshToken, userInfo) {
   try {
     fs.writeFileSync(authFile(), JSON.stringify({
       token: encryptToken(refreshToken),
+      clientId: CLIENT_ID,
       user: userInfo,
       at: Date.now(),
     }, null, 2));
@@ -85,6 +86,7 @@ function clearStored() {
 
 function setStatus(next, nextUser) {
   status = next;
+  if (next === 'signed-out') accessToken = null;
   user = nextUser || null;
   try { opts.onChange(getState()); } catch {}
 }
@@ -117,23 +119,34 @@ async function authenticate(body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error_description || data.message || data.error || `WorkOS HTTP ${res.status}`);
-    // 4xx = the session/code itself was rejected; 5xx/network = transient
-    err.authRejected = res.status >= 400 && res.status < 500;
+    const err = new Error(data.code === 'email_verification_required'
+      ? 'Verify your MTN email address, then sign in again.'
+      : `MTN sign-in failed (HTTP ${res.status}). Try again.`);
+    // A timeout or throttling must not lock an offline library.
+    err.authRejected = [400, 401, 403].includes(res.status);
     throw err;
   }
   return data;
 }
 
 function applySession(data) {
-  accessToken = data.access_token || null;
-  const u = data.user || {};
+  const u = data?.user;
+  if (!u || !/^user_[a-zA-Z0-9]+$/.test(u.id) || !u.email || !data.access_token || !data.refresh_token) {
+    throw new Error('MTN returned an incomplete session. Try again.');
+  }
+  if (u.email_verified !== true) {
+    const err = new Error('Verify your MTN email address, then sign in again.');
+    err.authRejected = true;
+    throw err;
+  }
+  accessToken = data.access_token;
   const info = {
-    email: u.email || '',
+    email: u.email,
+    emailVerified: true,
     firstName: u.first_name || '',
     lastName: u.last_name || '',
   };
-  if (data.refresh_token) persistSession(data.refresh_token, info);
+  persistSession(data.refresh_token, info);
   setStatus('signed-in', info);
 }
 
@@ -142,7 +155,7 @@ function applySession(data) {
 async function refresh() {
   if (bypass) return true;
   const stored = loadStored();
-  if (!stored || !stored.token) {
+  if (!stored?.token || (stored.clientId && stored.clientId !== CLIENT_ID)) {
     setStatus('signed-out');
     return false;
   }
@@ -161,15 +174,18 @@ async function refresh() {
     return true;
   } catch (err) {
     if (err.authRejected) {
-      console.error('auth: session rejected —', err.message);
+      console.error('auth: session rejected');
       clearStored();
       setStatus('signed-out');
       return false;
     }
     // offline / WorkOS unreachable: keep the previously verified identity so
     // the tool keeps working, and try again later
-    console.error('auth: could not reach WorkOS —', err.message);
-    if (stored.user && stored.user.email) setStatus('signed-in', stored.user);
+    console.error('auth: could not refresh the MTN session');
+    // Earlier releases cached the profile after a successful WorkOS exchange
+    // without a verification flag. Preserve local access until the next refresh.
+    const legacy = !stored.clientId && stored.user?.emailVerified === undefined && stored.at;
+    if (stored.user?.email && (stored.user.emailVerified === true || legacy)) setStatus('signed-in', stored.user);
     else setStatus('signed-out');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => refresh(), RETRY_INTERVAL_MS);
@@ -212,7 +228,7 @@ function listenOnFirstFreePort(handler) {
   });
 }
 
-function beginLogin() {
+function beginLogin(mode = 'sign-in') {
   cancelLogin();
   const verifier = crypto.randomBytes(48).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
@@ -245,7 +261,7 @@ function beginLogin() {
       }
       const code = url.searchParams.get('code');
       if (!code) {
-        const why = url.searchParams.get('error_description') || url.searchParams.get('error') || 'The sign-in was cancelled.';
+        const why = 'MTN sign-in was cancelled or could not be completed. Try again.';
         respond('Sign-in failed', why, false);
         finish(new Error(why));
         return;
@@ -257,8 +273,9 @@ function beginLogin() {
           code,
           code_verifier: verifier,
         });
-        respond('Signed in', 'You can close this tab and go back to snipit-good.', true);
+        if (settled) { res.end(); return; }
         applySession(data);
+        respond('Signed in', 'You can close this tab and go back to snipit-good.', true);
         finish(null);
       } catch (err) {
         respond('Sign-in failed', err.message, false);
@@ -275,6 +292,7 @@ function beginLogin() {
       u.searchParams.set('client_id', CLIENT_ID);
       u.searchParams.set('redirect_uri', `http://127.0.0.1:${port}${REDIRECT_PATH}`);
       u.searchParams.set('provider', 'authkit');
+      if (mode === 'sign-up') u.searchParams.set('screen_hint', 'sign-up');
       u.searchParams.set('state', nonce);
       u.searchParams.set('code_challenge', challenge);
       u.searchParams.set('code_challenge_method', 'S256');

@@ -10,7 +10,7 @@
   <header id="titlebar"></header>
   <main>
     <div class="brand big">snipit<span class="dot">-</span>good</div>
-    <p class="lede">Sign in with your <strong>mtnauth.com</strong> account to use snips and recordings.</p>
+    <p class="lede">Use any verified <strong>MTN account</strong> for snips, recordings and your local library.</p>
 
     <div id="pane-checking">
       <div class="spinner"></div>
@@ -20,14 +20,15 @@
     <div id="pane-signin" hidden>
       <button class="btn-primary big" id="btn-signin">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-        Sign in with mtnauth
+        Sign in with MTN
       </button>
-      <p class="dim">Your browser opens the mtnauth.com sign-in page — the app unlocks automatically afterwards.</p>
+      <button class="btn-ghost" id="btn-signup">Create an MTN account</button>
+      <p class="dim">Continue in your browser at mtnauth.com.<br />Only hosted share links require an invitation.</p>
     </div>
 
     <div id="pane-waiting" hidden>
       <div class="spinner"></div>
-      <p class="dim">Waiting for the browser sign-in…<br />Finish logging in, then come back here.</p>
+      <p class="dim">Finish in your browser and verify your email if asked. The app will unlock automatically.</p>
       <button class="btn-ghost" id="btn-cancel">Cancel</button>
     </div>
 

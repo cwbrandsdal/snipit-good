@@ -47,6 +47,8 @@ async function apiFetch(pathname, options = {}, retryOn401 = true) {
 }
 
 async function apiError(res, fallback) {
+  if (res.status === 403) return 'Sharing is invite-only. Local captures are unchanged.';
+  if (res.status === 503) return 'Sharing is unavailable. Try again later.';
   try {
     const data = await res.json();
     if (data && data.error) return data.error;

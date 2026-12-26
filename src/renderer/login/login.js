@@ -22,11 +22,11 @@ function paint(state) {
   showPane('signin'); // signed-in state closes this window from main
 }
 
-async function signIn() {
+async function signIn(mode) {
   setError('');
   waiting = true;
   showPane('waiting');
-  const res = await window.snippit.authLogin(); // { ok, error }
+  const res = await window.snippit.authLogin(mode); // { ok, error }
   waiting = false;
   if (!res.ok) {
     if (res.error !== 'cancelled') setError(res.error || 'Sign-in failed — try again.');
@@ -35,7 +35,8 @@ async function signIn() {
   // success: main closes this window
 }
 
-document.getElementById('btn-signin').addEventListener('click', signIn);
+document.getElementById('btn-signin').addEventListener('click', () => signIn('sign-in'));
+document.getElementById('btn-signup').addEventListener('click', () => signIn('sign-up'));
 document.getElementById('btn-cancel').addEventListener('click', () => {
   window.snippit.authCancelLogin();
 });

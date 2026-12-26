@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
     "smoke": "electron . --smoke",
     "gen-icon": "electron scripts/gen-icon.js",
     "dist": "electron-builder --win --publish never",

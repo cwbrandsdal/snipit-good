@@ -58,9 +58,9 @@ contextBridge.exposeInMainWorld('snippit', {
   playVideo: (id) => ipcRenderer.send('video:play', id),
   saveVideo: (id) => ipcRenderer.invoke('video:save', id),
 
-  // auth (WorkOS / Nivalo sign-in)
+  // auth (MTN Auth / WorkOS)
   authGetState: () => ipcRenderer.invoke('auth:get-state'),
-  authLogin: () => ipcRenderer.invoke('auth:login'),
+  authLogin: (mode) => ipcRenderer.invoke('auth:login', mode),
   authCancelLogin: () => ipcRenderer.send('auth:cancel-login'),
   authLogout: () => ipcRenderer.send('auth:logout'),
   onAuthState: (cb) => ipcRenderer.on('auth:state', (_e, p) => cb(p)),

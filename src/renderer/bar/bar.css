@@ -208,6 +208,14 @@ html, body { background: transparent; overflow: hidden; }
   animation: chip-in 0.2s ease;
 }
 #chip .tick { color: var(--accent); }
+#chip.error {
+  width: calc(100% - 16px);
+  border-radius: 10px;
+  border-color: var(--danger);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#chip.error .tick { display: none; }
 @keyframes chip-in {
   from { opacity: 0; transform: translate(-50%, -30%); }
 }

@@ -130,7 +130,7 @@ autoCopyBtn.addEventListener('click', () => apply({ autoCopy: !current.autoCopy 
 recAudioBtn.addEventListener('click', () => apply({ recordAudio: current.recordAudio === false }, recField));
 recMicBtn.addEventListener('click', () => apply({ recordMic: !current.recordMic }, recField));
 
-/* --- account (WorkOS / Nivalo) --- */
+/* --- account (MTN Auth / WorkOS) --- */
 
 const authStatusEl = document.getElementById('auth-status');
 const authBtn = document.getElementById('btn-auth');
@@ -171,7 +171,13 @@ authBtn.addEventListener('click', async () => {
   paintAuth();
 });
 
-window.snippit.onAuthState((s) => { authState = s; paintAuth(); loadShares(); });
+window.snippit.onAuthState((s) => {
+  // A share request may itself refresh the session. Avoid fetching again on every refresh.
+  const changed = s.status !== authState?.status || s.user?.email !== authState?.user?.email;
+  authState = s;
+  paintAuth();
+  if (changed) loadShares();
+});
 
 /* --- share links --- */
 
@@ -242,6 +248,7 @@ async function loadShares() {
         if (!r.ok) {
           shareStatusEl.textContent = r.error || 'Revoke failed.';
           shareStatusEl.className = 'status err';
+          return;
         }
         loadShares();
       });

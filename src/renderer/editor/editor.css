@@ -414,6 +414,7 @@ body.tool-text #canvas { cursor: text; }
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
 }
 .share-card h2 { margin: 0 0 14px; font-size: 15px; }
+.share-note { margin: 0 0 14px; color: var(--text-dim); line-height: 1.45; }
 .share-fields { display: flex; flex-direction: column; gap: 12px; }
 .share-fields label {
   display: flex;

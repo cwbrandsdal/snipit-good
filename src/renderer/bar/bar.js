@@ -73,11 +73,12 @@ function fmtDuration(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function showChip(text, sticky = false) {
+function showChip(text, sticky = false, error = false) {
   chipText.textContent = text;
+  chip.classList.toggle('error', error);
   chip.hidden = false;
   clearTimeout(chipTimer);
-  if (!sticky) chipTimer = setTimeout(() => { chip.hidden = true; }, 1400);
+  if (!sticky) chipTimer = setTimeout(() => { chip.hidden = true; }, error ? 5000 : 1400);
 }
 
 // live upload progress for a quick share started from this bar
@@ -150,7 +151,7 @@ function render({ snips, shortcut, pinBar, event }) {
       cancelAutoHide();
       showChip('Uploading…', true);
       const res = await window.snippit.shareCreate({ id: snip.id, expiresInDays: 30 });
-      showChip(res.ok ? 'Share link copied' : String(res.error || 'Share failed').slice(0, 60));
+      showChip(res.ok ? 'Share link copied' : String(res.error || 'Share failed').slice(0, 60), false, !res.ok);
       armAutoHide(AUTO_HIDE_MS);
     }));
     actions.appendChild(mkBtn('del', 'Delete from history (removes the file)', 'del', () => window.snippit.removeSnip(snip.id)));

@@ -1162,7 +1162,7 @@ function openLibrary(id) {
   libraryWin.on('closed', () => { libraryWin = null; });
 }
 
-/* ---------------- auth gate (WorkOS / Nivalo) ---------------- */
+/* ---------------- auth gate (MTN Auth / WorkOS) ---------------- */
 
 let loginWin = null;
 
@@ -1221,9 +1221,9 @@ function broadcastAuthState(state) {
 }
 
 ipcMain.handle('auth:get-state', () => auth.getState());
-ipcMain.handle('auth:login', async () => {
+ipcMain.handle('auth:login', async (_event, mode) => {
   try {
-    await auth.beginLogin();
+    await auth.beginLogin(mode);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: (err && err.message) || 'Sign-in failed.' };

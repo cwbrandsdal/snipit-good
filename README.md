@@ -32,10 +32,12 @@ Icons are generated from `assets/icon-source.svg` and committed; after changing 
 
 ## Sign-in (mtnauth.com)
 
-The app requires an **mtnauth.com** sign-in (WorkOS AuthKit) before anything can be captured:
+Any verified **MTN account** can capture, record, edit and use the local library.
+Only hosted sharing requires a separate invitation.
 
-- **Create an account**: register at [MTN Auth](https://mtnauth.com) before launching the app.
-  Use that same account when the hosted sign-in page opens.
+- Choose **Create an MTN account** in the login window or **Sign in with MTN** for
+  an existing account. Complete email verification in the browser. Registration opens
+  the AuthKit sign-up screen and requires sign-ups to be enabled in the shared WorkOS environment.
 - **Flow**: native OAuth 2.0 + PKCE (RFC 8252). Sign-in opens the hosted mtnauth login page in
   your default browser (reusing any existing session), redirects to a loopback listener on
   `127.0.0.1`, and the app exchanges the code directly with WorkOS — no client secret, no
@@ -52,7 +54,10 @@ The app requires an **mtnauth.com** sign-in (WorkOS AuthKit) before anything can
   refreshed periodically. Losing the network does **not** lock the tool — a previously
   verified session keeps working and re-verifies when you're back online; an explicitly
   revoked/expired session signs you out and locks captures until you sign in again.
-- Signed out = locked: shortcuts, the bar, the library and the tray capture items all wait
+- The app checks the WorkOS user ID and verified email on successful sign-in and refresh.
+  Older cached sessions can still open the local library offline. They are checked on the
+  next successful refresh. A local profile alone cannot authorize hosting.
+- When signed out, shortcuts, the bar, the library and the tray capture items all wait
   until you sign in (tray → *Sign in with mtnauth.com…*, or the login window that appears on
   launch). Settings → Account shows who is signed in and has the sign-out button.
 
@@ -99,8 +104,8 @@ The app requires an **mtnauth.com** sign-in (WorkOS AuthKit) before anything can
 
 ## Share links (snipit-good.io)
 
-Recordings are awkward to email — so every capture can become a **private share link** that
-plays in any browser:
+Hosting on **snipit-good.io** is invitation-only. With an invitation, a capture can become
+a **private share link** that plays in any browser.
 
 - **From the bar**: the link icon on a capture uploads it with default options (30-day link)
   and puts the URL straight on your clipboard.
@@ -113,9 +118,16 @@ plays in any browser:
 How it works: the app asks `snipit-good.io` for an upload slot (authenticated with your
 mtnauth.com sign-in), uploads the file **directly to cloud storage**, and gets back an
 unguessable link (`snipit-good.io/s/…`, 128-bit random id) served with a noindex viewer page
-and range-request streaming. Only signed-in users can create links; anyone with the link (and
+and range-request streaming. Anyone with an active link (and
 the password, if set) can view. Expired, revoked and view-limited shares are deleted from
 storage automatically.
+
+The service checks the invitation before allocating an upload, again before activating
+the link and whenever you list or revoke links. A refusal (HTTP 403) or a temporary
+outage (HTTP 503) leaves you signed in. You can continue working locally. The app copies
+a URL only after activation. If activation fails after transfer, the upload can consume
+storage until the service cleans it up. Invitations do not impose a total storage or
+bandwidth budget.
 
 The backend service is not part of this repo, but the endpoint is configurable: set
 `SNIPIT_SHARE_API` to point the app at any compatible self-hosted service. Everything else in
@@ -177,6 +189,18 @@ scripts/gen-icon.js     generates assets/icon.png + tray.png (hand-rolled PNG en
 Recording pipeline: the selected display's `getDisplayMedia` stream is cropped to the region
 through a canvas and encoded by a `MediaRecorder` in the (visible, never-throttled) control-bar
 window; encoded chunks stream over IPC to the main process, which writes the file as it grows.
+
+### Local checks
+
+With Node 22 and dependencies installed, run `npm test` for isolated registration,
+offline session and sharing tests. They fake Electron, the filesystem, WorkOS and
+storage. No capture, profile or network access is required.
+
+For an unpacked, unsigned Windows build from the installed Electron distribution, run
+
+```powershell
+.\node_modules\.bin\electron-builder.cmd --win --dir --publish never --config.directories.output=out/local --config.electronDist=node_modules/electron/dist --config.npmRebuild=false --config.win.signAndEditExecutable=false
+```
 
 Run `npm run smoke` for a launch check (starts, then exits after 2.5 s).
 Run `npx electron . --selftest` for the full synthetic-input regression suite (drives capture,
